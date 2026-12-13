@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e7e4df">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Matbu İfade">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="simge-180.png">
+<link rel="icon" href="simge-192.png">
+<title>Matbu ifade modülü</title>
+<meta name="claude:search" content="Kolluk ifade tutanakları için matbu form doldurma aracı. Tutanak türü seçilir, sabit bilgiler girilir, kimlik alanları elle ya da kimlik fotoğrafından okunarak doldurulur, yalnızca beyan kısmı yazılır ve yapay zekâ yazım hatalarını düzeltir. Yanında A4 sayfa önizlemesi görünür; tutanak Word dosyası olarak indirilir ya da WhatsApp, e-posta gibi yollarla gönderilir; elle doldurmak için boş form da indirilebilir. İfade tutanağı şablonu, form doldurucu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pan:light-dark(#fff,#221f1c);--fld:light-dark(#f7f6f3,#1a1816);--ink:light-dark(#141414,#eeeae4);--soft:light-dark(#5b564f,#a8a29a);--line:light-dark(#cfc9c1,#3b3732);--acc:#c8371e;--acci:#fff;--ok:light-dark(#17703a,#6fd796);--okb:light-dark(#dff2e5,#173222);--bad:light-dark(#b3261e,#ff9a8f);--badb:light-dark(#fbe3e0,#3d1b18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{color:var(--soft);font-size:14px;margin:6px 0 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-v="form">
+
+<style>
+header{padding:22px max(4vw,16px) 10px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;max-width:1400px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.015em}
+header p{margin:6px 0 0;color:var(--soft);font-size:16px;max-width:62ch}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--pan);border-radius:999px;cursor:pointer;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{display:none}
+@media(max-width:999px){.tabs{display:flex}}
+.turl{padding:4px max(4vw,16px) 14px;max-width:1400px;margin:0 auto}
+.turl .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acci)}
+</style>
+<header>
+  <div>
+    <h1>Matbu ifade tutanakları</h1>
+    <p>Türü seç, kimliği doldur, yalnızca beyanı yaz. Yazım hatalarını yapay zekâ düzeltir, tutanak Word dosyası olarak iner.</p>
+  </div>
+  <div class="seg tabs" id="tabs"><button type="button" data-v="form" aria-pressed="true">Doldur</button><button type="button" data-v="pv" aria-pressed="false">Önizleme</button></div>
+</header>
+<nav class="turl" aria-label="Tutanak türü">
+  <div class="seg" id="turler">
+    <button type="button" data-tur="supheli">Şüpheli</button>
+    <button type="button" data-tur="musteki">Müşteki</button>
+    <button type="button" data-tur="magdur">Mağdur</button>
+    <button type="button" data-tur="supmus">Şüpheli/Müşteki</button>
+    <button type="button" data-tur="mussup">Müşteki/Şüpheli</button>
+    <button type="button" data-tur="bilgi">Bilgi alma</button>
+  </div>
+</nav>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;padding:0 max(4vw,16px) 110px;max-width:1400px;margin:0 auto;align-items:start}
+@media(max-width:999px){main{grid-template-columns:minmax(0,1fr)}body[data-v=form] .pvcol{display:none}body[data-v=pv] #form{display:none}}
+.pn{background:var(--pan);border-radius:14px;padding:18px clamp(14px,2.5vw,24px);margin-bottom:14px}
+h2{font-size:19px;margin:0;font-weight:700}
+summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-height:32px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"Düzenle";margin-left:auto;color:var(--acc);font-weight:500;font-size:15px}
+details[open]>summary::after{content:"Kapat"}
+summary span{color:var(--soft);font-size:15px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px}
+.g label,.lb{display:flex;flex-direction:column;gap:4px}
+.g label>span:first-child,.lb>span:first-child{font-size:14px;color:var(--soft);font-weight:500}
+.g2{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.w2{grid-column:span 2}.w3{grid-column:1/-1}
+@media(max-width:420px){.w2{grid-column:1/-1}}
+input,select,textarea{width:100%;font-size:16px;border:1px solid var(--line);background:var(--fld);border-radius:9px;padding:10px 12px}
+input,select{min-height:44px}
+textarea{resize:vertical;line-height:1.5}
+.row{display:flex;gap:6px}
+.row input{flex:1}
+.sm-b{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--pan);border-radius:9px;cursor:pointer;font-size:15px}
+.ck{display:flex;gap:10px;align-items:center;margin-top:14px;cursor:pointer;min-height:32px}
+.ck input{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
+.warn{color:var(--bad);font-size:14px;margin:4px 0 0}
+.fbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;overflow:hidden}
+.fbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.fbtn.mesgul{opacity:.65;pointer-events:none}
+.okundu{background:var(--okb);color:var(--ink);border-radius:9px;padding:10px 12px;margin:12px 0 0;font-size:15px}
+.okundu.hata{background:var(--badb)}
+.dolu{border-color:var(--ok)!important;box-shadow:0 0 0 2px var(--okb)}
+</style>
+<main>
+<div class="col" id="form">
+
+  <section class="pn">
+    <details id="ayarD">
+      <summary><h2>Tutanak bilgileri</h2><span id="ayarOz"></span></summary>
+      <div class="g">
+        <label><span>İfadeyi alan</span><input id="a_ad" autocapitalize="words" data-k="ayar.ad" placeholder="Ad SOYAD" autocomplete="off"></label>
+        <label><span>Rütbesi</span><input id="a_rutbe" data-k="ayar.rutbe" placeholder="J.Asb.Çvş." autocomplete="off"></label>
+        <label><span>Görevi (imza altında)</span><input id="a_gorev" data-k="ayar.gorev" placeholder="Asyş. Tim K." autocomplete="off"></label>
+        <label class="w2"><span>İfadenin alındığı yer</span><input id="a_yer" data-k="ayar.yer" placeholder="Merkez J.Krk.K.lığı" autocomplete="off"></label>
+        <label><span>Hazır bulunan personel</span><input id="h_ad" autocapitalize="words" data-k="ayar.had" placeholder="Ad SOYAD" autocomplete="off"></label>
+        <label><span>Rütbesi</span><input id="h_rutbe" data-k="ayar.hrutbe" placeholder="J.Uzm.Çvş." autocomplete="off"></label>
+        <label><span>Görevi (imza altında)</span><input id="h_gorev" data-k="ayar.hgorev" autocomplete="off"></label>
+      </div>
+      <p class="hint">Bu bilgiler her tutanakta aynen kullanılır ve yalnızca bu cihazda saklanır. Hazır bulunan personel boş kalırsa imza yerinden çıkar.</p>
+    </details>
+    <div class="g g2">
+      <label><span>Tarih</span><span class="row"><input id="t_tarih" data-k="tarih" data-f="tarih" inputmode="numeric" placeholder="gg.aa.yyyy" autocomplete="off"><button type="button" class="sm-b" data-act="bugun">Bugün</button></span></label>
+      <label><span>Bitiş saati</span><span class="row"><input id="t_saat" data-k="saat" data-f="saat" inputmode="numeric" placeholder="ss:dd" autocomplete="off"><button type="button" class="sm-b" data-act="simdi">Şimdi</button></span></label>
+    </div>
+  </section>
+
+  <section class="pn">
+    <div class="bh"><h2>İfade veren</h2>
+      <label class="pri fbtn" id="fotoBtn" hidden><input type="file" id="foto" accept="image/*" multiple> <span id="fotoEt">Fotoğraftan oku</span></label>
+    </div>
+    <p class="hint" id="fotoNot" hidden>Kimlik kartının önü ve arkası ya da sorgu ekranının fotoğrafını seç; birden fazla seçebilirsin. Fotoğraf olduğu gibi Claude'a gönderilir, içindeki bilgiler gizlenemez.</p>
+    <p class="hint" id="fotoYok" hidden>Fotoğraftan okuma bu sayfa Claude içinde açıldığında çalışır.</p>
+    <p class="okundu" id="okundu" role="status" hidden></p>
+    <div class="g">
+      <label><span>Adı</span><input id="k_ad" autocapitalize="words" data-k="kisi.ad" autocomplete="off"></label>
+      <label><span>Soyadı</span><input id="k_soyad" autocapitalize="words" data-k="kisi.soyad" autocomplete="off"></label>
+      <label><span>T.C. kimlik no</span><input id="k_tc" data-k="kisi.tc" data-f="tc" inputmode="numeric" autocomplete="off"><small class="warn" id="tcUy" hidden>Numara geçerli görünmüyor</small></label>
+      <label><span>Cinsiyet</span><select id="k_cins" data-k="kisi.cins"><option value="E">Erkek (oğlu)</option><option value="K">Kadın (kızı)</option></select></label>
+      <label><span>Baba adı</span><input id="k_baba" autocapitalize="words" data-k="kisi.baba" autocomplete="off"></label>
+      <label><span>Anne adı</span><input id="k_anne" autocapitalize="words" data-k="kisi.anne" autocomplete="off"></label>
+      <label><span>Doğum yeri</span><input id="k_dyer" autocapitalize="words" data-k="kisi.dyer" autocomplete="off"></label>
+      <label><span>Doğum tarihi</span><input id="k_dtar" data-k="kisi.dtar" data-f="tarih" inputmode="numeric" placeholder="gg.aa.yyyy" autocomplete="off"></label>
+      <label><span>Nüfusa kayıtlı il</span><input id="k_nil" autocapitalize="words" data-k="kisi.nil" autocomplete="off"></label>
+      <label><span>İlçe</span><input id="k_nilce" autocapitalize="words" data-k="kisi.nilce" autocomplete="off"></label>
+      <label class="w2"><span>Mahalle / köy</span><input id="k_nmah" autocapitalize="words" data-k="kisi.nmah" placeholder="Çobanisa Mahallesi" autocomplete="off"></label>
+      <label class="w3"><span>İkamet adresi</span><textarea id="k_adres" data-k="kisi.adres" rows="2" placeholder="Mahalle, sokak, kapı no, İlçe/İL"></textarea></label>
+      <label><span>Medeni hâli</span><select id="k_medeni" data-k="kisi.medeni"><option value="">Seçilmedi</option><option>Bekâr</option><option>Evli</option><option>Boşanmış</option><option>Dul</option></select></label>
+      <label><span>Çocuk sayısı</span><input id="k_cocuk" data-k="kisi.cocuk" data-f="sayi" inputmode="numeric" autocomplete="off"></label>
+      <label><span>Öğrenim</span><select id="k_egitim" data-k="kisi.egitim"><option value="">Seçilmedi</option><option>Okuryazar değil</option><option>Okuryazar</option><option>İlkokul</option><option>Ortaokul</option><option>Lise</option><option>Önlisans</option><option>Lisans</option><option>Yüksek Lisans</option><option>Doktora</option></select></label>
+      <label><span>İşi</span><input id="k_is" data-k="kisi.is" autocomplete="off"></label>
+      <label class="w2"><span>İş yeri adresi</span><input id="k_isadres" data-k="kisi.isadres" autocomplete="off"></label>
+      <label><span>Telefonu</span><input id="k_tel" data-k="kisi.tel" inputmode="tel" autocomplete="off"></label>
+    </div>
+    <label class="ck"><input type="checkbox" id="k_elle" data-k="kisi.elle"> Kimlik cümlesini kendim yazacağım (yabancı uyruklu vb.)</label>
+    <label class="lb" id="elleW" hidden><span>Addan sonra gelen kısım</span><textarea id="k_metin" data-k="kisi.metin" rows="3" placeholder="(Pasaport No: …) numaralı, … uyruklu, … doğumlu, halen … adresinde ikamet eder."></textarea></label>
+  </section>
+
+  <section class="pn" id="avS">
+    <h2>Avukat</h2>
+    <label class="ck"><input type="checkbox" id="v_var" data-k="av.var"> <span id="avEt">İfadesini avukatla veriyor</span></label>
+    <div class="g" id="avF">
+      <label class="w2"><span>Avukatın adı soyadı</span><input id="v_ad" autocapitalize="words" data-k="av.ad" autocomplete="off"></label>
+      <label><span>Barosu</span><input id="v_baro" autocapitalize="words" data-k="av.baro" autocomplete="off"></label>
+      <label><span>Baro sicil no</span><input id="v_sicil" data-k="av.sicil" inputmode="numeric" autocomplete="off"></label>
+      <label class="w3"><span>Avukatın beyanı (boşsa matbu cümle)</span><textarea id="v_beyan" data-k="av.beyan" rows="2"></textarea></label>
+    </div>
+  </section>
+
+<style>
+.bey textarea#b_metin{font-size:17px;line-height:1.6;min-height:280px;margin-top:12px;background:var(--fld)}
+.bh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.pri,.sec{min-height:46px;padding:0 18px;border-radius:10px;cursor:pointer;font-weight:700;font-size:16px}
+.pri{background:var(--acc);color:var(--acci);border:1px solid var(--acc)}
+.sec{background:var(--pan);border:1px solid var(--line);font-weight:500}
+.pri:disabled{opacity:.6;cursor:progress}
+.ck.in{margin:0 0 0 auto}
+.ara{color:var(--soft);font-style:italic;margin:8px 0 0}
+.df{border:2px solid var(--ink);border-radius:12px;padding:14px;margin-top:14px}
+.dfb{white-space:pre-wrap;font-size:17px;line-height:1.75;margin-top:10px;max-height:60vh;overflow:auto;padding:10px;background:var(--fld);border-radius:8px}
+.hk{display:inline;font:inherit;border:0;padding:1px 2px;margin:0;border-radius:5px;cursor:pointer;background:none;line-height:inherit}
+.hk del{color:var(--bad);background:var(--badb);text-decoration:line-through}
+.hk ins{color:var(--ok);background:var(--okb);text-decoration:none;font-weight:700}
+.hk:not(.on) del{color:inherit;background:none;text-decoration:none}
+.hk:not(.on) ins{opacity:.45;text-decoration:line-through;font-weight:400;background:none}
+.hk:not(.on){outline:1px dashed var(--line)}
+.df textarea{margin-top:10px}
+</style>
+  <section class="pn bey">
+    <div class="bh"><h2>Beyan</h2><span class="hint" id="sayac"></span></div>
+    <p class="hint">Buraya yalnızca kişinin anlattıklarını yaz. Başlık, kimlik, haklar, kapanış cümlesi ve imzalar matbudan gelir.</p>
+    <label class="ck"><input type="checkbox" id="b_giris" data-k="beyan.giris"> Başa "kimlik bilgilerim doğrudur…" cümlesini ekle</label>
+    <textarea id="b_metin" data-k="beyan.metin" rows="12" placeholder="Örnek: 01.08.2023 günü saat 02.30 sıralarında oğlumun başında hastanede bekliyordum. Dükkânın kamerasından…"></textarea>
+    <p class="ara" id="ara" hidden></p>
+    <div class="tb">
+      <button type="button" class="pri" id="aiBtn" data-act="ai">Yazımı düzelt</button>
+      <button type="button" class="sec" id="micBtn" data-act="mic" hidden>Konuşarak yaz</button>
+      <button type="button" class="sec" id="geriBtn" data-act="geri" hidden>Düzeltmeyi geri al</button>
+      <label class="ck in"><input type="checkbox" id="b_dedi" data-k="beyan.dedi"> Sonuna "dedi." ekle</label>
+    </div>
+    <p class="hint">Düzeltme için yalnızca beyan metni Claude'a gönderilir. Ad soyad, T.C. no, telefon ve plakalar gönderilmeden önce etikete çevrilir, cevap gelince geri yerleştirilir.</p>
+
+    <div class="df" id="df" hidden>
+      <div class="bh"><b id="dfBas">Önerilen düzeltmeler</b><span class="hint">Bir değişikliğe dokununca kabul ile ret arasında geçer.</span></div>
+      <div class="dfb" id="dfB"></div>
+      <p class="warn" id="dfUy" hidden></p>
+      <div class="tb">
+        <button type="button" class="pri" data-act="uygula">Seçilenleri uygula</button>
+        <button type="button" class="sec" data-act="hepsi">Hepsini seç / bırak</button>
+        <button type="button" class="sec" data-act="vazgec">Vazgeç</button>
+      </div>
+    </div>
+
+    <div class="df" id="fb" hidden>
+      <b>Yapay zekâya bu ekrandan bağlanılamadı</b>
+      <p class="hint">Aşağıdaki metni kopyala, kullandığın yapay zekâ uygulamasına yapıştır ve gelen cevabı alttaki kutuya yapıştır. Kişisel bilgiler etikete çevrilmiş durumda.</p>
+      <textarea id="fbIst" rows="5" readonly></textarea>
+      <div class="tb"><button type="button" class="sec" data-act="fbKop">Kopyala</button></div>
+      <textarea id="fbCev" rows="5" placeholder="Düzeltilmiş metni buraya yapıştır"></textarea>
+      <div class="tb"><button type="button" class="pri" data-act="fbKars">Karşılaştır</button><button type="button" class="sec" data-act="vazgec">Vazgeç</button></div>
+    </div>
+  </section>
+
+  <section class="pn">
+    <details>
+      <summary><h2>Matbu metinler</h2><span>Haklar, giriş ve kapanış cümleleri</span></summary>
+      <p class="hint">{sıfat} yerine Şüpheli, Müşteki gibi; {sıfata} yerine Şüpheliye, Müştekiye gibi tutanak türüne göre yazılır.</p>
+      <div class="g">
+        <label class="w3"><span>Şüpheli hakları (CMK m.147)</span><textarea id="m_147" data-k="m.m147" rows="7"></textarea></label>
+        <label class="w3"><span>Mağdur ve müşteki hakları (CMK m.234)</span><textarea id="m_234" data-k="m.m234" rows="7"></textarea></label>
+        <label class="w3"><span>Giriş cümlesi</span><textarea id="m_giris" data-k="m.giris" rows="2"></textarea></label>
+        <label class="w3"><span>Kapanış cümlesi</span><textarea id="m_kapanis" data-k="m.kapanis" rows="3"></textarea></label>
+      </div>
+      <div class="tb"><button type="button" class="sec" data-act="varsayilan" id="varBtn">Varsayılan metinlere dön</button></div>
+    </details>
+  </section>
+</div>
+
+<style>
+.pvcol{position:sticky;top:12px}
+@media(max-width:999px){.pvcol{position:static}}
+.paper{background:#fff;color:#000;container-type:inline-size;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 30px rgba(0,0,0,.14);overflow:hidden}
+.pg{padding:6cqw 7.15cqw 8cqw;min-height:141.4cqw;font:max(calc(100cqw * .01848),10.5px)/1.22 Arial,"Liberation Sans",Helvetica,sans-serif}
+.pg p{margin:0}
+.pg .tt{text-align:center;font-weight:700;text-decoration:underline;font-size:1.09em}
+.pg .st{text-align:center;font-weight:700}
+.pg .gp{height:1.22em}
+.pg table{width:100%;border-collapse:collapse}
+.pg .hr td{vertical-align:top;padding:0 .3em 0 0;text-align:justify}
+.pg .hr td:first-child{width:30.4%;text-align:left}
+.pg .hr td:nth-child(2){width:2.8%}
+.pg .sm{font-size:.818em;text-align:justify;text-indent:2.6em;margin-bottom:.35em}
+.pg .pa{text-align:justify;text-indent:2.6em;margin-bottom:.7em;line-height:1.3}
+@container (max-width:620px){.pg .hr td:first-child{width:auto;white-space:nowrap}.pg .sm{font-size:.9em}}
+.pg .sg td{vertical-align:top;text-align:center;padding:0 .2em}
+.pg .bos{color:#999}
+.pg .ln{display:block;height:1.9em;border-bottom:1px dotted #000}
+.pvn{color:var(--soft);font-size:14px;margin:10px 2px 0}
+</style>
+<aside class="col pvcol" aria-label="Önizleme">
+  <div class="paper"><div class="pg" id="pv"></div></div>
+  <p class="pvn">Önizleme yaklaşık görünümdür. Word dosyasında yazı tipi Arial 11, haklar bölümü 9 punto.</p>
+</aside>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--pan);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
+#dur{color:var(--soft);font-size:15px;flex:1 1 200px}
+#dur:empty{display:none}
+@media(max-width:600px){.bar{gap:6px}.bar button{flex:1 1 auto;white-space:nowrap;padding:0 6px;font-size:15px}#dur{order:-1;flex-basis:100%}}
+@media(min-width:1000px){.mob{display:none}}
+@media(max-width:999px){.masa{display:none}}
+@media(max-width:600px){
+  header{padding:14px 16px 6px}header p{font-size:15px}header .tabs{display:none}
+  .turl{padding:4px 0 12px}.turl .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 16px;scroll-padding-inline:16px}
+  .turl .seg::-webkit-scrollbar{display:none}.turl .seg button{flex:none}
+  main{padding:0 10px 110px;gap:12px}.pn{padding:16px 14px;margin-bottom:10px}
+  .g{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.g.g2{grid-template-columns:minmax(0,1fr)}
+  .g label{justify-content:flex-end}.w2{grid-column:1/-1}
+}
+#dur.hata{color:var(--bad)}
+</style>
+<div class="bar">
+  <button type="button" class="sec mob" data-act="gorunum" id="gorBtn">Önizle</button>
+  <button type="button" class="pri" data-act="word">Word indir</button>
+  <button type="button" class="sec ana" data-act="gonderAc">Gönder</button>
+  <button type="button" class="sec masa" data-act="kopyala">Kopyala</button>
+  <button type="button" class="sec masa" data-act="yeni" id="yeniBtn">Yeni</button>
+  <button type="button" class="sec masa" data-act="bos" title="Seçili türde, elle doldurmak için boş form">Boş form</button>
+  <button type="button" class="sec mob" data-act="digerAc">Diğer</button>
+  <span id="dur" role="status" aria-live="polite"></span>
+</div>
+
+<style>
+.sec.ana{border-color:var(--acc);color:var(--acc);font-weight:700}
+.ort{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--pan);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+@media(min-width:700px){.ort{align-items:center}.sheet{border-radius:16px}}
+.secs{display:grid;gap:8px;margin-top:12px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--fld);cursor:pointer;min-height:60px}
+.opt b{font-size:17px}.opt span{color:var(--soft);font-size:14px}
+#ep{display:grid;gap:10px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+<div class="ort" id="dig" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="digBas">
+    <div class="bh"><h2 id="digBas">Diğer</h2><button type="button" class="sm-b" data-act="digKapat">Kapat</button></div>
+    <div class="secs">
+      <button type="button" class="opt" data-act="bos"><b>Boş form</b><span>Seçili türde, elle doldurmak için boş Word formu indirir.</span></button>
+      <button type="button" class="opt" data-act="kopyala"><b>Metni kopyala</b><span>Tutanağı düz metin olarak panoya alır.</span></button>
+      <button type="button" class="opt" data-act="yeni"><b>Yeni tutanak</b><span>Kişi, avukat ve beyanı temizler; sabit bilgiler kalır.</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="ort" id="gon" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gonBas">
+    <div class="bh"><h2 id="gonBas">Gönder</h2><button type="button" class="sm-b" data-act="gonKapat">Kapat</button></div>
+    <p class="hint" id="gonDosya"></p>
+    <div class="secs">
+      <button type="button" class="opt" data-act="paylas" data-hedef="WhatsApp"><b>WhatsApp</b><span>Word dosyası paylaşım menüsünde açılır, oradan WhatsApp'ı ve kişiyi seç.</span></button>
+      <button type="button" class="opt" data-act="paylas" data-hedef="Zaptiye"><b>Zaptiye</b><span>Paylaşım menüsünde Zaptiye'yi seç. Menüde yoksa Dosyalar'a kaydet, Zaptiye'den dosyayı ekle.</span></button>
+      <button type="button" class="opt" data-act="epostaAc"><b>E-posta</b><span id="epAlt">Gmail hesabından, Word dosyası ekli olarak gönderilir.</span></button>
+    </div>
+    <div id="ep" hidden>
+      <label class="lb"><span>Kime (birden fazlaysa virgülle ayır)</span><input id="ep_kime" type="email" inputmode="email" autocomplete="email" data-k="ayar.eposta" multiple></label>
+      <label class="lb"><span>Konu</span><input id="ep_konu" autocomplete="off"></label>
+      <label class="lb"><span>Mesaj</span><textarea id="ep_not" rows="3"></textarea></label>
+      <p class="warn" id="epUy" hidden></p>
+      <div class="tb" style="margin-top:0"><button type="button" class="pri" id="epBtn" data-act="epGonder">E-postayı gönder</button><button type="button" class="sec" data-act="paylas" data-hedef="Mail">Mail uygulamasıyla</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const TR = 'tr-TR';
+const up = s => (s || '').trim().toLocaleUpperCase(TR);
+const cap = s => (s || '').trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toLocaleUpperCase(TR) + w.slice(1).toLocaleLowerCase(TR)).join(' ');
+const adFmt = s => { const w = (s || '').trim().split(/\s+/).filter(Boolean); if (!w.length) return ''; if (w.length === 1) return cap(w[0]); return cap(w.slice(0, -1).join(' ')) + ' ' + up(w.at(-1)); };
+const p2 = n => String(n).padStart(2, '0');
+const bugun = () => { const d = new Date(); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(); };
+const simdi = () => { const d = new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NOK = '..........................';
+
+/* ---------- Tutanak türleri (gönderilen örneklerden) ---------- */
+const TUR = {
+  supheli: { ad: 'Şüpheli', baslik: 'ŞÜPHELİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.147)', kimlik: 'ŞÜPHELİ KİMLİĞİ', beyan: 'ŞÜPHELİ SAVUNMA VE DELİLLERİNDE;', ye: 'Şüpheliye', nin: 'Şüphelinin', den: 'şüpheliden', haklar: ['147'], av: 'mudafi' },
+  musteki: { ad: 'Müşteki', baslik: 'MÜŞTEKİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.234)', kimlik: 'MÜŞTEKİ KİMLİĞİ', beyan: 'MÜŞTEKİ BEYANINDA;', ye: 'Müştekiye', nin: 'Müştekinin', den: 'müştekiden', haklar: ['234'], av: 'vekil' },
+  magdur: { ad: 'Mağdur', baslik: 'MAĞDUR İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.234)', kimlik: 'MAĞDUR KİMLİĞİ', beyan: 'MAĞDUR BEYANINDA;', ye: 'Mağdura', nin: 'Mağdurun', den: 'mağdurdan', haklar: ['234'], av: 'vekil', son234: true },
+  supmus: { ad: 'Şüpheli/Müşteki', baslik: 'ŞÜPHELİ/MÜŞTEKİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.147-234)', kimlik: 'İFADEYİ VERENİN KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'ŞÜPHELİ / MÜŞTEKİ SAVUNMA VE DELİLLERİNDE;', ye: 'Şüpheli/Müştekiye', kapYe: 'Müştekiye/Şüpheliye', nin: 'Şüpheli/Müştekinin', den: 'şüpheliden', haklar: ['147'], av: 'mudafi' },
+  mussup: { ad: 'Müşteki/Şüpheli', dosya: 'MÜŞTEKİ-ŞÜPHELİ', baslik: 'MÜŞTEKİ/ŞÜPHELİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.234-147)', kimlik: 'İFADEYİ VERENİN KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'MÜŞTEKİ / ŞÜPHELİ BEYAN VE SAVUNMASINDA;', ye: 'Müşteki/Şüpheliye', nin: 'Müşteki/Şüphelinin', den: 'müşteki/şüpheliden', haklar: ['234', '147'], av: 'mudafi', avBas: 'MÜDAFİ/VEKİL AVUKATTAN SORULDU:' },
+  bilgi: { ad: 'Bilgi Sahibi', dosya: 'BİLGİ ALMA', baslik: 'BİLGİ ALMA İFADE TUTANAĞI', alt: '', kimlik: 'TANIK KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'TANIK BEYANINDA;', ye: 'Tanığa', nin: 'Tanığın', den: 'tanıktan', haklar: [], av: null }
+};
+
+const VARS = {
+  m147: '{sıfata} yüklenen suç anlatıldı, müdafi seçme hakkının bulunduğu ve onun hukuki yardımından yararlanabileceği, müdafinin ifade veya sorgusunda hazır bulunabileceği, şüpheliden kendisine bir müdafi seçmesi talep edilerek, müdafi seçecek durumda olmadığı ve bir müdafi yardımından faydalanmak istediği takdirde kendisine baro tarafından bir müdafi görevlendirileceği, yakınlarından istediğine yakalandığının derhal bildirileceği, yüklenen suç hakkında açıklamada bulunmamasının kanuni hakkı olduğu, şüpheden kurtulması için somut delillerin toplanmasını isteyebileceği, kendisi aleyhine var olan şüphe nedenlerini ortadan kaldırmak ve lehine olan hususları ileri sürmek olanağının bulunduğu hatırlatılıp açıklandı.',
+  m234: "{sıfat} CMK m.234 uyarınca; delillerin toplanmasını isteme, soruşturmanın gizlilik ve amacını bozmamak koşulu ile Cumhuriyet savcısından belge örneği isteme, vekili bulunmaması halinde cinsel saldırı, çocukların cinsel istismarı veya ısrarlı takip suçları ile kadına karşı işlenen kasten yaralama, işkence veya eziyet suçlarında ve alt sınırı beş yıldan fazla hapis cezasını gerektiren suçlarda baro tarafından kendisine bir avukat görevlendirilmesini isteme, 153'üncü maddeye uygun olmak koşulu ile vekili aracılığı ile soruşturma belgelerini ve el konulan ve muhafazaya alınan eşyayı inceletme, Cumhuriyet savcısının kovuşturmaya yer olmadığı yönündeki kararına kanunda yazılı usule göre itiraz hakkını kullanma hakları hatırlatılıp açıklandı.",
+  giris: 'Yukarıda vermiş olduğum kimlik bilgileri doğrudur ve bana aittir. Halen beyan ettiğim adreste ikamet etmekteyim.',
+  kapanis: '{sıfata} başka bir diyeceği olup olmadığı soruldu, olmadığını beyan etmesi üzerine okunan ve okutulan ifadesinin doğruluğunu imzası ile tasdik etti.'
+};
+
+const bosKisi = () => ({ ad: '', soyad: '', tc: '', cins: 'E', baba: '', anne: '', dyer: '', dtar: '', nil: '', nilce: '', nmah: '', adres: '', medeni: '', cocuk: '', egitim: '', is: '', isadres: '', tel: '', elle: false, metin: '' });
+const DEF = () => ({ tur: 'supheli', tarih: bugun(), saat: simdi(), ayar: { ad: '', rutbe: '', gorev: '', yer: '', had: '', hrutbe: '', hgorev: '', eposta: '' }, kisi: bosKisi(), av: { var: false, ad: '', baro: 'Antalya', sicil: '', beyan: '' }, beyan: { giris: true, dedi: true, metin: '' }, m: { ...VARS }, onceki: null });
+const birlestir = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') birlestir(a[k], b[k]); else if (k in a) a[k] = b[k]; } return a; };
+
+let S = DEF();
+const KEY = 'matbu-ifade.v1';
+let saveT;
+const kaydet = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 250); };
+
+const fill = (s, t) => String(s || '').split('{sıfata}').join(t.ye).split('{sıfatın}').join(t.nin).split('{sıfat}').join(t.ad);
+const kisiAd = () => [cap(S.kisi.ad), up(S.kisi.soyad)].filter(Boolean).join(' ');
+let BOS = false; // boş matbu (elle doldurmak için) üretilirken true
+const CIZ = n => ['', 0, 0, n]; // n satırlık noktalı yazma yeri
+// Beyan için noktalı satır sayısı [avukatsız, avukatlı]: sığıyorsa tek sayfa, sığmıyorsa iki tam sayfa (Word'de ölçüldü)
+const BOS_SATIR = { supheli: [9, 39], musteki: [9, 39], magdur: [39, 36], supmus: [9, 39], mussup: [38, 36], bilgi: [13, 13] };
+const avAdi = () => {
+  const V = S.av;
+  if (BOS) return 'Av. ' + NOK + ' (' + (V.baro.trim() ? cap(V.baro) + ' Barosu' : NOK + ' Barosu') + ')';
+  return 'Av. ' + (adFmt(V.ad) || NOK) + ' (' + (V.baro.trim() ? cap(V.baro) + ' Barosu' : 'Baro') + (V.sicil.trim() ? '-' + V.sicil.trim() : '') + ')';
+};
+const telFmt = t => { const d = String(t || '').replace(/\D/g, ''), n = d.length === 10 && d[0] === '5' ? '0' + d : d.length === 12 && d.startsWith('905') ? d.slice(1) : d;
+  return /^05\d{9}$/.test(n) ? `0 ${n.slice(1, 4)} ${n.slice(4, 7)} ${n.slice(7, 9)} ${n.slice(9)}` : String(t || '').trim(); };
+const avVarMi = () => !!TUR[S.tur].av && S.av.var;
+const avBeyanVars = t => t.av === 'mudafi'
+  ? t.nin + ' ifadesi huzurumda alınmıştır. Beyanlarına katılıyoruz. Ekleyecek başka husus yoktur dedi.'
+  : t.nin + ' ifadesine iştirak ediyoruz. Ekleyecek başka husus yoktur dedi.';
+
+function kimlikRuns() {
+  const K = S.kisi, ad = kisiAd() || NOK;
+  if (K.elle) return [[ad, 1], [' ' + (K.metin.trim() || NOK)]];
+  const v = x => (x && String(x).trim()) || '.........';
+  let s = ` (T.C. No: ${v(K.tc)}) kimlik numaralı, ${v(cap(K.baba))} ve ${v(cap(K.anne))} ${K.cins === 'K' ? 'kızı' : 'oğlu'}, ${v(K.dtar)} ${v(cap(K.dyer))} doğumlu, ${v(cap(K.nil))} İli ${v(cap(K.nilce))} İlçesi ${v(K.nmah)} nüfusuna kayıtlı olup halen ${v(K.adres.replace(/\s*\n\s*/g, ' '))} adresinde ikamet eder.`;
+  const ek = [];
+  if (K.medeni) ek.push(K.medeni);
+  if (String(K.cocuk).trim() !== '') ek.push(+K.cocuk ? K.cocuk + ' Çocuklu' : 'Çocuğu Yok');
+  if (K.egitim) ek.push(/okuryazar/i.test(K.egitim) ? K.egitim : K.egitim + ' Mezunu');
+  if (ek.length) s += ' ' + ek.join(', ') + '.';
+  return [[ad, 1], [s]];
+}
+
+function kabul(k, t, av) {
+  if (!t.haklar.length) return null;
+  if (k === 'musteki') return av
+    ? [['Müşteki haklarını anladığını, ifadesini vekili '], [av, 1], [' eşliğinde vereceğini beyan etmesi üzerine ifadesine geçildi.']]
+    : [['Müşteki haklarını anladığını, avukat istemediğini beyan etmesi üzerine ifadesine geçildi.']];
+  if (k === 'mussup') return av
+    ? [['Müşteki/Şüpheli yasal haklarını anladığını, ifade ve savunmasını '], [av, 1], [' ile birlikte yapacağını beyan etmekle, müşteki/şüpheliden şikâyet, savunma ve delilleri soruldu.']]
+    : [['Müşteki/Şüpheli yasal haklarını anladığını, avukat istemediğini beyan etmekle, müşteki/şüpheliden şikâyet, savunma ve delilleri soruldu.']];
+  if (k === 'magdur') return av
+    ? [['Mağdur haklarını anladığını, ifadesini vekili '], [av, 1], [' eşliğinde vereceğini beyan etmekle, mağdurdan olayla ilgili şikâyet ve delilleri soruldu.']]
+    : [['Mağdur haklarını anladığını, baro tarafından kendisine bir avukat görevlendirilmesini istemediğini beyan etmekle, mağdurdan olayla ilgili şikâyet ve delilleri soruldu.']];
+  return av
+    ? [[t.ad + ' yasal haklarını anladığını, savunmasını '], [av, 1], [' ile birlikte yapacağını beyan etmekle, ' + t.den + ' savunma ve delilleri soruldu.']]
+    : [[t.ad + ' yasal haklarını anladığını, müdafi istemediğini beyan etmekle, ' + t.den + ' savunma ve delilleri soruldu.']];
+}
+
+function beyanSon() {
+  let m = (S.beyan.metin || '').trim();
+  if (!m) return '';
+  if (S.beyan.dedi && !/\bdedi\s*\.?\s*$/i.test(m)) m = m.replace(/[\s.]+$/, '') + ' dedi.';
+  return m;
+}
+
+/* ---------- Tek model: önizleme ve Word aynı yerden çıkar ---------- */
+function model() {
+  const t = TUR[S.tur], A = S.ayar, K = S.kisi;
+  const avv = avVarMi(), av = avv ? avAdi() : '';
+  const tarih = BOS ? NOK : S.tarih || NOK, saat = BOS ? '.........' : S.saat || '.....';
+  const ts = ' ' + tarih + ' saat ' + saat;
+  const B = [{ k: 'title', t: t.baslik }];
+  if (t.alt) B.push({ k: 'sub', t: t.alt });
+  B.push({ k: 'gap' });
+  B.push({ k: 'rows', rows: [
+    ['İFADEYİ ALAN', [[adFmt(A.ad) || NOK]]],
+    ['RÜTBESİ', [[A.rutbe.trim() || NOK]]],
+    ['İFADENİN ALINDIĞI YER', [[A.yer.trim() || NOK]]],
+    ['İFADENİN ALINDIĞI TARİH', [[tarih]]],
+    [t.kimlik, BOS ? [CIZ(5)] : kimlikRuns()],
+    ['İŞİ', BOS ? [CIZ(1)] : [[K.is.trim() || '---']]],
+    [t.isyeri || 'İŞ YERİ ADRESİ', BOS ? [CIZ(2)] : [[K.isadres.trim() || '---']]],
+    ['TELEFON NUMARASI', BOS ? [CIZ(1)] : [[telFmt(K.tel) || '---']]]
+  ] });
+  B.push({ k: 'gap' });
+  if (t.haklar.length) {
+    t.haklar.forEach(h => B.push({ k: 'small', r: [[fill(S.m['m' + h], t)]] }));
+    B.push({ k: 'small', r: kabul(S.tur, t, av) });
+    B.push({ k: 'gap' });
+  }
+  const r = [[t.beyan + ' ', 1]];
+  if (S.beyan.giris) {
+    r.push([fill(S.m.giris, t).trim() + ' ']);
+    if (avv) r.push(['İfademi '], [av, 1], [' eşliğinde vermek istiyorum. ']);
+  }
+  const kap = fill(S.m.kapanis, t.kapYe ? { ...t, ye: t.kapYe } : t).trim() + ts;
+  if (BOS) { r.push(CIZ(BOS_SATIR[S.tur][avv ? 1 : 0])); B.push({ k: 'para', r }, { k: 'para', r: [[kap]] }); }
+  else {
+    const m = beyanSon();
+    r.push(m ? [m + ' '] : ['............... '.repeat(6), 0, 1]);
+    r.push([kap]);
+    B.push({ k: 'para', r });
+  }
+  if (avv) {
+    const bas = t.avBas || (t.av === 'mudafi' ? 'MÜDAFİ AVUKATTAN SORULDU:' : up(t.ad) + ' VEKİLİ;');
+    B.push({ k: 'para', r: [[bas + ' ', 1], [((!BOS && S.av.beyan.trim()) || avBeyanVars(t)) + ts]] });
+  }
+  if (t.son234) B.push({ k: 'para', r: [["Ceza Muhakemesi Kanununun 234'üncü maddesinde yazılı hususların yerine getirilmesinden sonra tutanak okunup, ifade veren ve hazır bulunanlarca imza altına alınmıştır." + ts]] });
+  B.push({ k: 'gap', keep: 1 }, { k: 'gap', keep: 1 });
+  const cols = [[adFmt(A.ad) || NOK, A.rutbe.trim(), A.gorev.trim()]];
+  if (A.had.trim()) cols.push([adFmt(A.had), A.hrutbe.trim(), A.hgorev.trim()]);
+  cols.push([(!BOS && kisiAd()) || NOK, t.ad, '']);
+  if (avv) cols.push([(!BOS && adFmt(S.av.ad)) || NOK, 'Av.' + (!BOS && S.av.sicil.trim() ? ' (' + S.av.sicil.trim() + ')' : ''), '']);
+  B.push({ k: 'sign', cols });
+  return B;
+}
+
+/* ---------- Önizleme ---------- */
+const runsH = r => r.map(([x, b, bos, n]) => { if (n) return '<span class="ln"></span>'.repeat(n); const h = esc(x).replace(/\n/g, '<br>'); return b ? `<b>${h}</b>` : bos ? `<span class="bos">${h}</span>` : h; }).join('');
+function onizle() {
+  $('#pv').innerHTML = model().map(b => {
+    if (b.k === 'title') return `<p class="tt">${esc(b.t)}</p>`;
+    if (b.k === 'sub') return `<p class="st">${esc(b.t)}</p>`;
+    if (b.k === 'gap') return '<p class="gp"></p>';
+    if (b.k === 'rows') return `<table class="hr">${b.rows.map(([l, r]) => `<tr><td>${esc(l)}</td><td>:</td><td>${runsH(r)}</td></tr>`).join('')}</table>`;
+    if (b.k === 'small') return `<p class="sm">${runsH(b.r)}</p>`;
+    if (b.k === 'para') return `<p class="pa">${runsH(b.r)}</p>`;
+    if (b.k === 'sign') return `<table class="sg"><tr>${b.cols.map(c => `<td>${c.filter(Boolean).map(esc).join('<br>')}</td>`).join('')}</tr></table>`;
+    return '';
+  }).join('');
+}
+
+/* ---------- Word (.docx) üretimi: kütüphanesiz ---------- */
+// Her yazıya yazı tipi ve boyut açıkça verilir: iPhone önizlemesi gibi basit görüntüleyiciler varsayılan ayarları okumuyor.
+// Başlık bilgileri ve imzalar tablo yerine sekme (tab) ile hizalanır: tablolar bazı görüntüleyicilerde daralıyor.
+const xe = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FONT = '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/>';
+const rpr = (o = {}) => { const sz = o.sz || 22; return `<w:rPr>${FONT}${o.b ? '<w:b/><w:bCs/>' : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${o.u ? '<w:u w:val="single"/>' : ''}<w:lang w:val="tr-TR"/></w:rPr>`; };
+function wr(t, o = {}) {
+  const rp = rpr(o);
+  return String(t).split('\n').map((satir, i) => (i ? `<w:r>${rp}<w:br/></w:r>` : '') +
+    satir.split('\t').map((x, j) => (j ? `<w:r>${rp}<w:tab/></w:r>` : '') + (x ? `<w:r>${rp}<w:t xml:space="preserve">${xe(x)}</w:t></w:r>` : '')).join('')).join('');
+}
+function wp(runs, o = {}) {
+  const tabs = o.tabs ? `<w:tabs>${o.tabs.map(([pos, v, l]) => `<w:tab w:val="${v || 'left'}"${l ? ` w:leader="${l}"` : ''} w:pos="${pos}"/>`).join('')}</w:tabs>` : '';
+  const ind = o.ind ? `<w:ind${o.ind.left != null ? ` w:left="${o.ind.left}"` : ''}${o.ind.hanging != null ? ` w:hanging="${o.ind.hanging}"` : ''}${o.ind.first != null ? ` w:firstLine="${o.ind.first}"` : ''}/>` : '';
+  return `<w:p><w:pPr>${o.keep ? '<w:keepNext/><w:keepLines/>' : ''}${tabs}<w:spacing w:before="0" w:after="${o.after || 0}" w:line="${o.line || 240}" w:lineRule="auto"/>${ind}<w:jc w:val="${o.jc || 'both'}"/>${rpr({ sz: o.sz })}</w:pPr>${runs}</w:p>`;
+}
+const rr = (r, sz) => r.map(([t, b, , n]) => n ? wr('\t' + '\n\t'.repeat(n - 1), { sz }) : wr(t, { b, sz })).join('');
+const GEN = 10204; // A4, 1,5 cm kenar boşluğu
+const IKI = 3150, DEG = 3380; // ":" ve değer sekmeleri
+const NOKTA = [GEN, 'right', 'dot']; // boş matbuda satır sonuna kadar noktalı çizgi
+function docxXml() {
+  const body = model().map(b => {
+    if (b.k === 'title') return wp(wr(b.t, { b: 1, u: 1, sz: 24 }), { jc: 'center', sz: 24 });
+    if (b.k === 'sub') return wp(wr(b.t, { b: 1 }), { jc: 'center' });
+    if (b.k === 'gap') return wp('', { keep: b.keep });
+    if (b.k === 'rows') return b.rows.map(([l, r], i) => wp(wr(l + '\t:\t') + rr(r), { tabs: BOS ? [[IKI], [DEG], NOKTA] : [[IKI], [DEG]], ind: { left: DEG, hanging: DEG }, jc: r.length > 1 ? 'both' : 'left', after: BOS ? 60 : 20, line: BOS && r[0][3] ? 400 : 240 })).join('');
+    if (b.k === 'small') return wp(rr(b.r, 18), { ind: { first: 567 }, after: 60, sz: 18 });
+    if (b.k === 'para') return wp(rr(b.r), { ind: { first: 567 }, after: 160, line: BOS && b.r.some(x => x[3]) ? 440 : 264, tabs: BOS ? [NOKTA] : null });
+    if (b.k === 'sign') {
+      const n = b.cols.length, w = GEN / n, tabs = b.cols.map((_, i) => [Math.round(w * (i + 0.5)), 'center']);
+      const satirlar = [0, 1, 2].filter(k => b.cols.some(c => c[k]));
+      return satirlar.map((k, j) => wp(wr(b.cols.map(c => '\t' + (c[k] || '')).join('')), { tabs, jc: 'left', keep: j < satirlar.length - 1 })).join('');
+    }
+    return '';
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="709" w:right="851" w:bottom="709" w:left="851" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+}
+const STY = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="tr-TR" w:eastAsia="tr-TR" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="tr-TR"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>';
+const CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
+const RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+const DRELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f[0]), d = enc.encode(f[1]), c = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(h.buffer), nm, d);
+    const e = new DataView(new ArrayBuffer(46));
+    e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x0800, true); e.setUint16(14, 0x21, true);
+    e.setUint32(16, c, true); e.setUint32(20, d.length, true); e.setUint32(24, d.length, true); e.setUint16(28, nm.length, true); e.setUint32(42, off, true);
+    cen.push(new Uint8Array(e.buffer), nm);
+    off += 30 + nm.length + d.length;
+  }
+  const cs = cen.reduce((a, b) => a + b.length, 0), z = new DataView(new ArrayBuffer(22));
+  z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, cs, true); z.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(z.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+const docxBlob = () => zip([['[Content_Types].xml', CT], ['_rels/.rels', RELS], ['word/_rels/document.xml.rels', DRELS], ['word/styles.xml', STY], ['word/document.xml', docxXml()]]);
+const dosyaAdi = () => BOS ? ('BOŞ ' + (TUR[S.tur].dosya || up(TUR[S.tur].ad).replace('/', '-')) + ' İFADE TUTANAĞI.docx').replace(/[^\p{L}\p{N} ._-]/gu, '') : ((TUR[S.tur].dosya || up(TUR[S.tur].ad).replace('/', '-')) + ' İFADE - ' + (kisiAd() || 'Tutanak') + '.docx').replace(/[^\p{L}\p{N} ._-]/gu, '');
+
+function duzMetin() {
+  return model().map(b => {
+    const rt = r => r.map(x => x[0]).join('');
+    if (b.k === 'title' || b.k === 'sub') return b.t;
+    if (b.k === 'gap') return '';
+    if (b.k === 'rows') return b.rows.map(([l, r]) => l + ' : ' + rt(r)).join('\n');
+    if (b.k === 'small' || b.k === 'para') return rt(b.r);
+    if (b.k === 'sign') return [0, 1, 2].map(i => b.cols.map(c => c[i] || '').join('\t')).join('\n').trim();
+    return '';
+  }).join('\n');
+}
+
+/* ---------- Yazım düzeltme: gizle → Claude → geri koy → farkları göster ---------- */
+const ISTEM = `Aşağıdaki metin bir kolluk ifade tutanağının beyan bölümüdür. Görevin yalnızca yazım denetimi:
+- Yazım (imla) hatalarını, Türkçe karakter hatalarını (ı/i, ş/s, ğ/g, ç/c, ö/o, ü/u), büyük/küçük harf ve noktalama hatalarını düzelt.
+- Ayrı ya da bitişik yazılması gereken "de/da", "ki", "mi" eklerini ve bağlaçlarını düzelt.
+- Kelime değiştirme, eş anlamlısını yazma; cümle ekleme, çıkarma, birleştirme ya da sırasını değiştirme; anlatımı güzelleştirme. Kişinin kullandığı sözcükler, ağız, argo ve küfürler olduğu gibi kalsın. Tırnak içindeki aktarılan sözlerde de yalnızca yazımı düzelt.
+- Tarih, saat ve sayılara, köşeli parantez içindeki [AD1], [TC1], [TEL1], [PLAKA1] gibi etiketlere dokunma; onları aynen koru.
+- Satır sonlarını koru.
+Yalnızca düzeltilmiş metni yaz. Açıklama, başlık ya da tırnak ekleme.
+
+METİN:
+`;
+function gizle(text) {
+  const map = [], key = new Map(), n = { AD: 0, TC: 0, TEL: 0, PLAKA: 0 };
+  const tok = (tp, v) => { const k = tp + '|' + v.toLocaleLowerCase(TR); if (!key.has(k)) { const t = `[${tp}${++n[tp]}]`; key.set(k, t); map.push([t, v]); } return key.get(k); };
+  let s = text;
+  s = s.replace(/(?<!\d)[1-9]\d{10}(?!\d)/g, m => tok('TC', m));
+  s = s.replace(/(?<![\d+])(?:\+?90[\s-]?)?(?:\(?0?\s?5\d{2}\)?)[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/g, m => tok('TEL', m));
+  s = s.replace(/(?<![\p{L}\d\[])(?:0[1-9]|[1-7]\d|8[01])\s?\p{Lu}{1,3}\s?\d{2,5}(?![\p{L}\d])/gu, m => tok('PLAKA', m));
+  const adlar = [kisiAd(), adFmt(S.av.ad), adFmt(S.ayar.ad), adFmt(S.ayar.had)].filter(x => x && x.length > 3);
+  for (const a of adlar) { const re = new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gu'); s = s.replace(re, m => tok('AD', m)); }
+  s = s.replace(/(?<![\p{L}\[])(?:\p{Lu}\p{Ll}+\s+){1,3}\p{Lu}{2,}(?:\s+\p{Lu}{2,})?(?![\p{L}\]])/gu, m => tok('AD', m));
+  return { s, map };
+}
+const geriKoy = (s, map) => map.reduce((a, [t, v]) => a.split(t).join(v), s);
+const temizle = s => String(s || '').replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/, '').replace(/^\s*METİN:\s*/i, '').trim();
+
+function farklar(a, b) {
+  const tk = x => x.match(/^\s+|\S+\s*/g) || [];
+  const A = tk(a), Bt = tk(b);
+  const n = A.length, m = Bt.length, W = m + 1;
+  if ((n + 1) * W > 9e6) return null;
+  const L = new Uint16Array((n + 1) * W);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = A[i] === Bt[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const out = []; let i = 0, j = 0, h = null;
+  const bit = () => { if (h) { out.push(h); h = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === Bt[j]) { bit(); out.push({ e: A[i] }); i++; j++; }
+    else if (j < m && (i >= n || L[i * W + j + 1] >= L[(i + 1) * W + j])) { (h ??= { d: [], a: [], ok: true }).a.push(Bt[j]); j++; }
+    else { (h ??= { d: [], a: [], ok: true }).d.push(A[i]); i++; }
+  }
+  bit();
+  return out.flatMap(x => x.e == null && x.d.length > 1 && x.d.length === x.a.length ? x.d.map((d, k) => ({ d: [d], a: [x.a[k]], ok: true })) : [x]);
+}
+
+let D = null, kayip = [], gizli = null;
+function diffGoster(yeni, map) {
+  const eski = S.beyan.metin;
+  const sonuc = geriKoy(yeni, map);
+  kayip = map.filter(([t]) => !yeni.includes(t)).map(x => x[1]);
+  D = farklar(eski, sonuc);
+  $('#fb').hidden = true;
+  if (!D) { D = [{ d: [eski], a: [sonuc], ok: true }]; }
+  const say = D.filter(x => x.e == null).length;
+  if (!say) { $('#df').hidden = true; durum('Yazım hatası bulunamadı.'); return; }
+  $('#dfBas').textContent = say + ' düzeltme önerisi';
+  const uy = $('#dfUy');
+  uy.hidden = !kayip.length;
+  if (kayip.length) uy.textContent = 'Dikkat: Yapay zekâ bazı gizli bilgileri bozdu (' + kayip.join(', ') + '). Bu yerlerdeki değişiklikleri reddet.';
+  diffCiz();
+  $('#df').hidden = false;
+  $('#df').scrollIntoView({ block: 'nearest' });
+}
+function diffCiz() {
+  $('#dfB').innerHTML = D.map((x, i) => x.e != null ? esc(x.e)
+    : `<button type="button" class="hk${x.ok ? ' on' : ''}" data-h="${i}" aria-pressed="${x.ok}">${x.d.length ? `<del>${esc(x.d.join(''))}</del>` : ''}${x.a.length ? `<ins>${esc(x.a.join(''))}</ins>` : ''}</button>`).join('');
+}
+
+let sample = null, sampleHazir = false, dl = null, dikte = null;
+async function yapayZeka() {
+  const metin = (S.beyan.metin || '').trim();
+  if (!metin) { durum('Önce beyanı yaz.', 1); $('#b_metin').focus(); return; }
+  gizli = gizle(S.beyan.metin);
+  if (!sample) { fallback(); return; }
+  const btn = $('#aiBtn'); btn.disabled = true; btn.textContent = 'Düzeltiliyor…';
+  $('#df').hidden = true;
+  try {
+    const r = await sample(ISTEM + gizli.s, { modelTier: 'default' });
+    diffGoster(temizle(r.text), gizli.map);
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'not_granted') { sample = null; fallback(); durum('Yapay zekâ izni verilmedi. Kopyala-yapıştır yolunu kullanabilirsin.', 1); }
+    else if (c === 'rate_limited') durum('Çok sık istek gönderildi. Biraz bekleyip tekrar dene.', 1);
+    else durum('Düzeltme alınamadı. Bağlantıyı kontrol edip tekrar dene.', 1);
+  } finally { btn.disabled = false; btn.textContent = 'Yazımı düzelt'; }
+}
+function fallback() {
+  $('#df').hidden = true;
+  $('#fbIst').value = ISTEM + gizli.s;
+  $('#fbCev').value = '';
+  $('#fb').hidden = false;
+  $('#fb').scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- Fotoğraftan kimlik okuma ---------- */
+const FOTO_ISTEM = `Bu fotoğraflar bir kolluk ifade tutanağına girilecek kişinin kimlik bilgilerini gösteriyor. T.C. kimlik kartının ön ve arka yüzü, nüfus kayıt örneği, bir sorgu ekranı ya da el yazısı bir not olabilir.
+Görünen bilgileri oku ve YALNIZCA şu alanları taşıyan tek bir JSON nesnesi döndür:
+{"ad":"","soyad":"","tc":"","cins":"","baba":"","anne":"","dyer":"","dtar":"","nil":"","nilce":"","nmah":"","adres":"","medeni":"","egitim":"","is":"","tel":"","not":""}
+Kurallar:
+- Fotoğrafta açıkça okunmayan bilgiyi tahmin etme, boş dize bırak. Uydurma.
+- ad: ilk harfi büyük (ör. "Ayşe Nur"). soyad: büyük harf (ör. "YILMAZ"). Türkçe harfleri (Ç, Ğ, İ, Ö, Ş, Ü) doğru yaz.
+- tc: 11 rakam. cins: erkekse "E", kadınsa "K".
+- dtar: doğum tarihi gg.aa.yyyy biçiminde. dyer: doğum yeri.
+- nil, nilce, nmah: nüfusa kayıtlı olduğu il, ilçe ve mahalle/köy (ikamet adresi değil). nmah'ı "… Mahallesi" ya da "… Köyü" diye yaz.
+- adres: ikamet adresi, tek satır.
+- medeni: "Bekâr", "Evli", "Boşanmış", "Dul" ya da boş. egitim: "Okuryazar değil", "Okuryazar", "İlkokul", "Ortaokul", "Lise", "Önlisans", "Lisans", "Yüksek Lisans", "Doktora" ya da boş.
+- Kartın arka yüzündeki makine okunur satırlardan (<<< olan) yararlanabilirsin; ön yüzle çelişirse ön yüzü esas al.
+- not: okunamayan ya da emin olmadığın bir şey varsa kısa bir Türkçe cümle; yoksa boş.`;
+const ALAN = { ad: 'adı', soyad: 'soyadı', tc: 'T.C. no', cins: 'cinsiyet', baba: 'baba adı', anne: 'anne adı', dyer: 'doğum yeri', dtar: 'doğum tarihi', nil: 'nüfus ili', nilce: 'nüfus ilçesi', nmah: 'nüfus mahalle/köyü', adres: 'ikamet adresi', medeni: 'medeni hâl', egitim: 'öğrenim', is: 'işi', tel: 'telefon' };
+const MEDENI = { bekar: 'Bekâr', 'bekâr': 'Bekâr', evli: 'Evli', 'boşanmış': 'Boşanmış', bosanmis: 'Boşanmış', dul: 'Dul' };
+const EGITIM = ['Okuryazar değil', 'Okuryazar', 'İlkokul', 'Ortaokul', 'Lise', 'Önlisans', 'Lisans', 'Yüksek Lisans', 'Doktora'];
+let fotoLim = null;
+async function uygunResim(f) {
+  if (fotoLim.mediaTypes.includes(f.type) && f.size <= fotoLim.maxInputBytes) return f;
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('resim')), 'image/jpeg', 0.9));
+}
+function okunduYaz(m, hata) { const o = $('#okundu'); o.textContent = m; o.className = 'okundu' + (hata ? ' hata' : ''); o.hidden = !m; }
+async function fotoOku(files) {
+  files = [...files].slice(0, fotoLim.maxCount);
+  if (!files.length) return;
+  const b = $('#fotoBtn'); b.classList.add('mesgul'); $('#fotoEt').textContent = 'Okunuyor…';
+  okunduYaz('');
+  try {
+    let imgs;
+    try { imgs = await Promise.all(files.map(uygunResim)); } catch (e) { okunduYaz('Fotoğraf açılamadı. JPEG ya da PNG bir fotoğraf dene.', 1); return; }
+    const r = await sample.json(FOTO_ISTEM, { images: imgs, modelTier: 'default' });
+    fotoUygula(r && typeof r === 'object' ? r : {});
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'not_granted' || c === 'images_unavailable' || c === 'sampling_disabled') { $('#fotoBtn').hidden = true; $('#fotoNot').hidden = true; okunduYaz('Fotoğraf okuma izni yok. Bilgileri elle gir.', 1); }
+    else if (c === 'image_rejected') okunduYaz('Fotoğraf kabul edilmedi. Daha küçük ya da farklı bir fotoğraf dene.', 1);
+    else if (c === 'rate_limited') okunduYaz('Çok sık istek gönderildi. Biraz bekleyip tekrar dene.', 1);
+    else if (c === 'refused') okunduYaz('Bu fotoğraf okunamadı. Başka bir fotoğraf dene ya da elle gir.', 1);
+    else okunduYaz('Fotoğraf okunamadı. Bağlantıyı kontrol edip tekrar dene.', 1);
+  } finally { b.classList.remove('mesgul'); $('#fotoEt').textContent = 'Fotoğraftan oku'; $('#foto').value = ''; }
+}
+function fotoUygula(r) {
+  const dolan = [], yok = [];
+  for (const k of Object.keys(ALAN)) {
+    let v = r[k] == null ? '' : String(r[k]).trim();
+    if (k === 'tc') v = v.replace(/\D/g, '').slice(0, 11);
+    if (k === 'dtar') v = FMT.tarih(v);
+    if (k === 'cins') v = /^[kf]/i.test(v) ? 'K' : /^[em]/i.test(v) ? 'E' : '';
+    if (k === 'medeni') v = MEDENI[v.toLocaleLowerCase(TR)] || '';
+    if (k === 'egitim' && !EGITIM.includes(v)) v = '';
+    if (v) { S.kisi[k] = v; dolan.push(k); }
+    else if (['dyer', 'nil', 'nilce', 'nmah', 'adres', 'tel'].includes(k) && !String(S.kisi[k]).trim()) yok.push(ALAN[k]);
+  }
+  if (dolan.length) S.kisi.elle = false;
+  formuDoldur(); guncelle();
+  $$('.dolu').forEach(e => e.classList.remove('dolu'));
+  dolan.forEach(k => $(`[data-k="kisi.${k}"]`)?.classList.add('dolu'));
+  const not = String(r.not || '').trim();
+  if (!dolan.length) { okunduYaz('Fotoğrafta kimlik bilgisi okunamadı.' + (not ? ' ' + not : ''), 1); return; }
+  okunduYaz(dolan.length + ' alan dolduruldu; yeşil çerçeveli alanları kimlikle karşılaştır.' + (yok.length ? ' Fotoğrafta bulunamayanlar: ' + yok.join(', ') + '.' : '') + (not ? ' Not: ' + not : ''));
+  if (S.kisi.tc.length === 11 && !tcOk(S.kisi.tc)) okunduYaz($('#okundu').textContent + ' T.C. numarası doğrulamadan geçmedi, rakamları kontrol et.', 1);
+}
+$('#foto').addEventListener('change', e => { if (fotoLim && sample) fotoOku(e.target.files); });
+
+/* ---------- Form bağlama ---------- */
+const al = p => p.split('.').reduce((o, k) => o?.[k], S);
+const koy = (p, v) => { const ks = p.split('.'); let o = S; ks.slice(0, -1).forEach(k => o = o[k]); o[ks.at(-1)] = v; };
+const FMT = {
+  tarih: v => { const d = v.replace(/\D/g, '').slice(0, 8); return d.slice(0, 2) + (d.length > 2 ? '.' + d.slice(2, 4) : '') + (d.length > 4 ? '.' + d.slice(4) : ''); },
+  saat: v => { const d = v.replace(/\D/g, '').slice(0, 4); return d.slice(0, 2) + (d.length > 2 ? ':' + d.slice(2) : ''); },
+  tc: v => v.replace(/\D/g, '').slice(0, 11),
+  sayi: v => v.replace(/\D/g, '').slice(0, 2)
+};
+function tcOk(t) {
+  if (!/^[1-9]\d{10}$/.test(t)) return false;
+  const d = [...t].map(Number), s = ((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10;
+  return (s + 10) % 10 === d[9] && d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
+}
+function formuDoldur() {
+  $$('[data-k]').forEach(el => { const v = al(el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
+}
+function guncelle() {
+  const t = TUR[S.tur];
+  $$('#turler button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tur === S.tur)));
+  $('#avS').hidden = !t.av;
+  $('#avF').hidden = !S.av.var;
+  $('#avEt').textContent = t.av === 'mudafi' ? 'Müdafi (avukat) ile ifade veriyor' : 'Vekili (avukat) ile ifade veriyor';
+  $('#v_beyan').placeholder = avBeyanVars(t);
+  $('#elleW').hidden = !S.kisi.elle;
+  $('#tcUy').hidden = !(S.kisi.tc.length === 11 && !tcOk(S.kisi.tc));
+  const A = S.ayar;
+  $('#ayarOz').textContent = A.ad.trim() ? [adFmt(A.ad), A.rutbe, A.yer].filter(x => x && x.trim()).join(' · ') : 'Önce ifadeyi alanı ve yeri gir';
+  const k = (S.beyan.metin.trim().match(/\S+/g) || []).length;
+  $('#sayac').textContent = k ? k + ' kelime' : '';
+  $('#geriBtn').hidden = S.onceki == null;
+  onizle();
+  kaydet();
+}
+
+let durT;
+function durum(m, hata) { const d = $('#dur'); d.textContent = m; d.className = hata ? 'hata' : ''; clearTimeout(durT); durT = setTimeout(() => { d.textContent = ''; }, 7000); }
+
+document.addEventListener('input', e => {
+  const el = e.target.closest('[data-k]'); if (!el) return;
+  el.classList.remove('dolu');
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.f) { const f = FMT[el.dataset.f](v); if (f !== v) { el.value = f; v = f; } }
+  koy(el.dataset.k, v);
+  if (el.id === 'b_metin' && !$('#df').hidden) $('#df').hidden = true;
+  guncelle();
+});
+
+async function kopyala(m, ok) { try { await navigator.clipboard.writeText(m); durum(ok); } catch (e) { durum('Kopyalanamadı. Metni seçip elle kopyala.', 1); } }
+let yeniOnay = 0;
+const AKS = {
+  bugun: () => { S.tarih = bugun(); $('#t_tarih').value = S.tarih; guncelle(); },
+  simdi: () => { S.saat = simdi(); $('#t_saat').value = S.saat; guncelle(); },
+  ai: () => yapayZeka(),
+  uygula: () => {
+    S.onceki = S.beyan.metin;
+    S.beyan.metin = D.map(x => x.e != null ? x.e : (x.ok ? x.a.join('') : x.d.join(''))).join('');
+    $('#b_metin').value = S.beyan.metin; $('#df').hidden = true; D = null;
+    guncelle(); durum('Düzeltmeler beyana işlendi.');
+  },
+  hepsi: () => { const hepsi = D.some(x => x.e == null && !x.ok); D.forEach(x => { if (x.e == null) x.ok = hepsi; }); diffCiz(); },
+  vazgec: () => { $('#df').hidden = true; $('#fb').hidden = true; D = null; },
+  geri: () => { if (S.onceki == null) return; S.beyan.metin = S.onceki; S.onceki = null; $('#b_metin').value = S.beyan.metin; guncelle(); durum('Beyan düzeltmeden önceki hâline döndü.'); },
+  fbKop: () => kopyala($('#fbIst').value, 'Kopyalandı. Yapay zekâ uygulamasına yapıştır.'),
+  fbKars: () => { const c = temizle($('#fbCev').value); if (!c) { durum('Önce cevabı yapıştır.', 1); return; } diffGoster(c, gizli.map); },
+  mic: () => mikrofon(),
+  varsayilan: () => { S.m = { ...VARS }; formuDoldur(); guncelle(); durum('Matbu metinler varsayılana döndü.'); },
+  kopyala: () => kopyala(duzMetin(), 'Tutanak metni kopyalandı.'),
+  word: () => wordIndir(),
+  gonderAc: () => { $('#gonDosya').textContent = 'Gönderilecek dosya: ' + dosyaAdi(); $('#ep').hidden = true; $('#epUy').hidden = true; $('#gon').hidden = false; $('#gon .opt').focus(); },
+  gonKapat: () => gonKapat(),
+  paylas: (el) => paylas(el.dataset.hedef),
+  epostaAc: () => {
+    if (!mcp) { paylas('Mail'); return; }
+    if (!$('#ep_konu').value.trim()) $('#ep_konu').value = TUR[S.tur].baslik + (kisiAd() ? ' - ' + kisiAd() : '');
+    if (!$('#ep_not').value.trim()) $('#ep_not').value = 'İlgili ifade tutanağı ekte sunulmuştur.' + (S.ayar.ad.trim() ? '\n\n' + adFmt(S.ayar.ad) + (S.ayar.rutbe.trim() ? '\n' + S.ayar.rutbe.trim() : '') : '');
+    $('#ep').hidden = false; $('#ep_kime').focus();
+  },
+  epGonder: () => epGonder(),
+  gorunum: () => gorunum(document.body.dataset.v === 'pv' ? 'form' : 'pv'),
+  digerAc: () => { $('#dig').hidden = false; $('#dig .opt').focus(); },
+  digKapat: () => { $('#dig').hidden = true; },
+  bos: () => {
+    BOS = true;
+    try { wordIndir(dosyaAdi() + ' hazır. Yazdırıp elle doldurabilirsin.'); } finally { BOS = false; }
+  },
+  yeni: (el) => {
+    const b = (el && el.querySelector('b')) || el || $('#yeniBtn'), eski = b.dataset.t || (b.dataset.t = b.textContent);
+    if (Date.now() - yeniOnay > 4000) { yeniOnay = Date.now(); b.textContent = 'Emin misin? Tekrar bas'; setTimeout(() => { b.textContent = eski; }, 4000); return; }
+    yeniOnay = 0; b.textContent = eski; $('#dig').hidden = true; gorunum('form');
+    S.kisi = bosKisi(); S.av = { var: false, ad: '', baro: S.av.baro || 'Antalya', sicil: '', beyan: '' };
+    S.beyan = { giris: S.beyan.giris, dedi: S.beyan.dedi, metin: '' }; S.onceki = null;
+    S.tarih = bugun(); S.saat = simdi(); D = null;
+    $('#df').hidden = true; $('#fb').hidden = true; okunduYaz(''); $$('.dolu').forEach(x => x.classList.remove('dolu'));
+    formuDoldur(); guncelle(); window.scrollTo({ top: 0 }); durum('Yeni tutanak açıldı. Sabit bilgiler korundu.');
+  }
+};
+document.addEventListener('click', e => {
+  const h = e.target.closest('.hk');
+  if (h && D) { const x = D[+h.dataset.h]; x.ok = !x.ok; h.classList.toggle('on', x.ok); h.setAttribute('aria-pressed', String(x.ok)); return; }
+  const tb = e.target.closest('#turler button');
+  if (tb) { S.tur = tb.dataset.tur; guncelle(); return; }
+  const vb = e.target.closest('#tabs button');
+  if (vb) { gorunum(vb.dataset.v); return; }
+  const a = e.target.closest('[data-act]');
+  if (a && AKS[a.dataset.act]) { e.preventDefault(); if (a.closest('#dig') && a.dataset.act !== 'yeni') $('#dig').hidden = true; AKS[a.dataset.act](a); return; }
+  if (e.target.id === 'gon') gonKapat();
+  if (e.target.id === 'dig') $('#dig').hidden = true;
+});
+
+// Claude dışında (telefona kurulan uygulamada) dosya, telefonun paylaşım menüsüyle verilir: WhatsApp, Dosyalar'a kaydet…
+function sistemPaylas(blob, ad, tamam) {
+  let f;
+  try { f = new File([blob], ad, { type: blob.type }); if (!navigator.canShare || !navigator.canShare({ files: [f] })) return false; } catch (e) { return false; }
+  navigator.share({ files: [f], title: ad.replace(/\.docx$/, '') }).then(() => durum(tamam || ad + ' paylaşıldı.')).catch(e => {
+    if (e && e.name === 'AbortError') durum('Paylaşım iptal edildi.');
+    else durum('Paylaşım menüsü açılamadı. Tekrar dene.', 1);
+  });
+  return true;
+}
+function wordIndir(tamam, paylasimla) {
+  const blob = docxBlob(), ad = dosyaAdi();
+  if (!dl && (paylasimla || iOS) && sistemPaylas(blob, ad, tamam)) return;
+  if (dl) {
+    dl.save({ filename: ad, data: blob }).then(() => durum(tamam || ad + ' kaydedildi.')).catch(e => {
+      const c = e && e.code;
+      if (c === 'declined') durum('İndirme iptal edildi.');
+      else if (c === 'rate_limited') durum('Bir indirme penceresi zaten açık.', 1);
+      else if (c === 'host_unavailable') durum('Bu uygulama dosya kaydedemiyor. Sayfayı tarayıcıda ya da bilgisayarda aç.', 1);
+      else durum('Dosya kaydedilemedi. Metni kopyala seçeneğini kullan.', 1);
+    });
+    return;
+  }
+  try { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); durum(tamam || ad + ' hazırlandı.'); }
+  catch (e) { durum('Bu görünümde dosya indirilemiyor. Metni kopyala seçeneğini kullan.', 1); }
+}
+
+/* ---------- Gönder: paylaşım menüsü ve Gmail ---------- */
+let mcp = null, epOnay = 0;
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function gonKapat() { $('#gon').hidden = true; epOnay = 0; $('#epBtn').textContent = 'E-postayı gönder'; }
+function paylas(hedef) {
+  gonKapat();
+  if (!dl && sistemPaylas(docxBlob(), dosyaAdi(), 'Dosya ' + hedef + ' için paylaşım menüsüne verildi.')) return;
+  if (iOS && dl) { durum('Paylaşım menüsünden ' + hedef + ' seç.'); wordIndir('Dosya ' + hedef + ' için paylaşım menüsüne verildi.'); return; }
+  wordIndir(dosyaAdi() + ' kaydedildi. ' + (hedef === 'Mail' ? 'E-postana ekle.' : hedef + ' uygulamasında dosyayı ekle.'));
+}
+async function b64(blob) { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+async function epGonder() {
+  const kime = $('#ep_kime').value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  const uy = $('#epUy'), btn = $('#epBtn'); uy.hidden = true;
+  if (!kime.length || !kime.every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { uy.textContent = 'Geçerli bir e-posta adresi yaz.'; uy.hidden = false; $('#ep_kime').focus(); return; }
+  if (Date.now() - epOnay > 8000) { epOnay = Date.now(); btn.textContent = 'Onayla: ' + kime.join(', ') + ' adresine gönder'; return; }
+  epOnay = 0; btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+  const ad = dosyaAdi();
+  try {
+    const content = await b64(docxBlob());
+    await mcp.callTool('Gmail', 'send_message', { to: kime, subject: $('#ep_konu').value.trim() || ad.replace(/\.docx$/, ''), body: $('#ep_not').value, attachments: [{ content, filename: ad, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }] });
+    gonKapat(); durum(ad + ', ' + kime.join(', ') + ' adresine gönderildi.');
+  } catch (e) {
+    const c = e && e.code; let m;
+    if (c === 'server_not_connected' || c === 'not_in_manifest' || c === 'blocked_by_policy' || c === 'selection_required') m = 'Gmail bu sayfadan kullanılamıyor. claude.ai ayarlarındaki bağlayıcılardan Gmail\'i bağla ya da "Mail uygulamasıyla" seçeneğini kullan.';
+    else if (c === 'needs_reauth') m = 'Gmail bağlantısının süresi dolmuş. claude.ai ayarlarındaki bağlayıcılardan yeniden bağla.';
+    else if (c === 'approval_required') m = 'Gönderime izin verilmedi. Tekrar basıp izin verebilirsin.';
+    else if (c === 'tool_error') m = 'Gmail gönderimi kabul etmedi. Adresi kontrol et. (' + String(e.message || '').slice(0, 160) + ')';
+    else if (c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed' || c === 'held_export') m = 'E-posta bu ekrandan gönderilemiyor. "Mail uygulamasıyla" seçeneğini kullan.';
+    else m = 'E-postanın gidip gitmediği belli değil. Tekrar göndermeden önce Gmail\'de Gönderilmiş klasörüne bak.';
+    uy.textContent = m; uy.hidden = false;
+  } finally { btn.disabled = false; if (!epOnay) btn.textContent = 'E-postayı gönder'; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#gon').hidden) gonKapat(); $('#dig').hidden = true; } });
+function gorunum(v) {
+  document.body.dataset.v = v;
+  $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  $('#gorBtn').textContent = v === 'pv' ? 'Doldur' : 'Önizle';
+  window.scrollTo({ top: 0 });
+}
+
+let dinliyor = false;
+function mikrofon() {
+  if (!dikte) return;
+  if (dinliyor) { dikte.stop().catch(() => {}); return; }
+  dikte.start().catch(e => { if (e && e.code === 'not_granted') { $('#micBtn').hidden = true; durum('Mikrofon izni verilmedi; klavyeden yazabilirsin.', 1); } });
+}
+function dikteBagla(d) {
+  dikte = d; $('#micBtn').hidden = false;
+  d.onPartial(({ text }) => { const a = $('#ara'); a.hidden = !text; a.textContent = text; });
+  d.onFinal(({ text }) => {
+    if (!text) return;
+    const m = S.beyan.metin;
+    S.beyan.metin = m + (m && !/\s$/.test(m) ? ' ' : '') + text.trim();
+    $('#b_metin').value = S.beyan.metin; $('#ara').hidden = true; guncelle();
+  });
+  d.onState(({ state }) => { dinliyor = state === 'listening'; $('#micBtn').textContent = dinliyor ? 'Dinliyorum… durdur' : 'Konuşarak yaz'; if (!dinliyor) $('#ara').hidden = true; });
+}
+
+/* ---------- Başlat ---------- */
+function baslat(veri) {
+  let kayit = veri && veri.tur ? veri : null;
+  if (!kayit) { try { kayit = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} }
+  if (kayit) birlestir(S, kayit);
+  if (S.m.m147 === VARS.m147.replace('şüpheliden kendisine bir müdafi', 'kendisinden bir müdafi')) S.m.m147 = VARS.m147;
+  if (!TUR[S.tur]) S.tur = 'supheli';
+  $('#ayarD').open = !S.ayar.ad.trim();
+  formuDoldur(); guncelle();
+}
+window.claude?.hot?.snapshot?.(() => S);
+if (window.claude?.hot?.ready) window.claude.hot.ready(baslat); else baslat(window.claude?.hot?.data ?? {});
+
+const use = n => { try { return Promise.resolve(window.claude?.use?.(n)).catch(() => null); } catch (e) { return Promise.resolve(null); } };
+use('sample').then(async s => {
+  sample = s || null; sampleHazir = true;
+  if (sample) { try { fotoLim = (await sample.limits())?.images || null; } catch (e) { fotoLim = null; } }
+  $('#fotoBtn').hidden = !fotoLim; $('#fotoNot').hidden = !fotoLim; $('#fotoYok').hidden = !!fotoLim;
+});
+use('downloads').then(d => { dl = d || null; });
+use('dictation').then(d => { if (d) dikteBagla(d); });
+use('mcp').then(m => { mcp = m || null; if (!mcp) $('#epAlt').textContent = 'Paylaşım menüsünden Mail ile gönderilir.'; });
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+</script>
+</body>
+</html>
