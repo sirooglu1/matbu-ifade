@@ -1,5 +1,5 @@
 // İnternet yokken de açılması için uygulama dosyalarını telefonda saklar.
-const SURUM = 'matbu-ifade-7e8f75cabb';
+const SURUM = 'matbu-ifade-9874a68e86';
 const DOSYALAR = ["./", "index.html", "manifest.webmanifest", "simge-180.png", "simge-192.png", "simge-512.png", "simge-maskable-512.png"];
 
 self.addEventListener('install', e => {

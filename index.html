@@ -121,7 +121,7 @@ textarea{resize:vertical;line-height:1.5}
       <label class="pri fbtn" id="fotoBtn" hidden><input type="file" id="foto" accept="image/*" multiple> <span id="fotoEt">Fotoğraftan oku</span></label>
     </div>
     <p class="hint" id="fotoNot" hidden>Kimlik kartının önü ve arkası ya da sorgu ekranının fotoğrafını seç; birden fazla seçebilirsin. Fotoğraf olduğu gibi Claude'a gönderilir, içindeki bilgiler gizlenemez.</p>
-    <p class="hint" id="fotoYok" hidden>Fotoğraftan okuma bu sayfa Claude içinde açıldığında çalışır.</p>
+    <p class="hint" id="fotoYok" hidden>Fotoğraftan okumak için sayfanın altındaki <button type="button" data-act="apiGit" style="border:0;background:none;padding:0;font:inherit;color:var(--acc);text-decoration:underline;cursor:pointer">Yapay zekâ</button> bölümüne Claude API anahtarını gir.</p>
     <p class="okundu" id="okundu" role="status" hidden></p>
     <div class="g">
       <label><span>Adı</span><input id="k_ad" autocapitalize="words" data-k="kisi.ad" autocomplete="off"></label>
@@ -224,6 +224,17 @@ textarea{resize:vertical;line-height:1.5}
         <label class="w3"><span>Kapanış cümlesi</span><textarea id="m_kapanis" data-k="m.kapanis" rows="3"></textarea></label>
       </div>
       <div class="tb"><button type="button" class="sec" data-act="varsayilan" id="varBtn">Varsayılan metinlere dön</button></div>
+    </details>
+  </section>
+
+  <section class="pn" id="apiS" hidden>
+    <details id="apiD">
+      <summary><h2>Yapay zekâ</h2><span id="apiOz"></span></summary>
+      <p class="hint">Fotoğraftan kimlik okuma ve tek tuşla yazım düzeltme, Claude API anahtarınla çalışır. Anahtarı console.anthropic.com adresinden al (API Keys bölümü; hesabında bakiye olmalı). Anahtar yalnızca bu telefonda saklanır, tutanakla birlikte hiçbir yere gönderilmez.</p>
+      <p class="hint">Her istek API hesabından ücretlendirilir. Fotoğraf olduğu gibi Claude'a gider; yazım düzeltmede ad, T.C. no, telefon ve plakalar gönderilmeden önce etikete çevrilir.</p>
+      <label class="lb" style="margin-top:12px"><span>API anahtarı</span><input id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
+      <p class="warn" id="apiUy" hidden></p>
+      <div class="tb"><button type="button" class="pri" data-act="apiKaydet">Kaydet</button><button type="button" class="sec" data-act="apiSil" id="apiSil">Anahtarı sil</button></div>
     </details>
   </section>
 </div>
@@ -629,21 +640,72 @@ function diffCiz() {
 }
 
 let sample = null, sampleHazir = false, dl = null, dikte = null;
+
+/* ---------- Claude dışında (telefona kurulan uygulama): kişinin kendi Claude API anahtarıyla ---------- */
+const ANAHTAR_KEY = 'matbu-ifade.api-anahtari'; // durumdan (S) ayrı tutulur: Claude'a ve dışa aktarıma gitmez
+const anahtar = () => { try { return (localStorage.getItem(ANAHTAR_KEY) || '').trim(); } catch (e) { return ''; } };
+const apiVar = () => !sample && !!anahtar();
+let apiSdk = null, apiIstemci = null, apiIstemciAnahtar = '';
+async function apiHazirla() {
+  if (!apiSdk) apiSdk = (await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.14.0/+esm')).default;
+  if (!apiIstemci || apiIstemciAnahtar !== anahtar()) {
+    apiIstemciAnahtar = anahtar();
+    apiIstemci = new apiSdk({ apiKey: apiIstemciAnahtar, dangerouslyAllowBrowser: true });
+  }
+  return apiIstemci;
+}
+// Tek istek: metin (ya da şema verilirse JSON metni) döndürür; hataları sayfanın tanıdığı kodlara çevirir.
+async function apiCagir(content, sema) {
+  let c;
+  try { c = await apiHazirla(); } catch (e) { throw { code: 'baglanti' }; }
+  const A = apiSdk;
+  const output_config = sema ? { effort: 'low', format: { type: 'json_schema', schema: sema } } : { effort: 'low' };
+  const istek = { model: 'claude-opus-5-5', max_tokens: 16000, output_config, messages: [{ role: 'user', content }] };
+  let r;
+  try {
+    try {
+      // Reddedilirse sunucu aynı isteği uygun modelle yeniden dener.
+      r = await c.beta.messages.create({ ...istek, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+    } catch (e) {
+      if (!(e instanceof A.BadRequestError)) throw e;
+      r = await c.messages.create(istek); // yedek modeli kabul etmeyen bir hesap ya da sürüm için düz istek
+    }
+  } catch (e) {
+    if (e instanceof A.AuthenticationError || e instanceof A.PermissionDeniedError) throw { code: 'auth' };
+    if (e instanceof A.RateLimitError) throw { code: 'rate_limited' };
+    if (e instanceof A.BadRequestError) throw { code: 'bad_request', message: e.apiMessage || e.message };
+    if (e instanceof A.APIConnectionError) throw { code: 'baglanti' };
+    if (e instanceof A.APIError) throw { code: 'api', message: e.apiMessage || e.message };
+    throw e;
+  }
+  if (r.stop_reason === 'refusal') throw { code: 'refused' };
+  return r.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+function apiHataMetni(e, varsayilan) {
+  const c = e && e.code;
+  if (c === 'auth') return 'API anahtarı geçersiz ya da yetkisiz. Sayfanın altındaki "Yapay zekâ" bölümünden kontrol et.';
+  if (c === 'rate_limited') return 'Çok sık istek gönderildi. Biraz bekleyip tekrar dene.';
+  if (c === 'bad_request' || c === 'api') return 'Claude isteği kabul etmedi: ' + String(e.message || '').slice(0, 200);
+  if (c === 'baglanti') return 'Claude\'a bağlanılamadı. İnternet bağlantısını kontrol et.';
+  if (c === 'refused') return 'Claude bu isteği yanıtlamadı.';
+  return varsayilan;
+}
+
 async function yapayZeka() {
   const metin = (S.beyan.metin || '').trim();
   if (!metin) { durum('Önce beyanı yaz.', 1); $('#b_metin').focus(); return; }
   gizli = gizle(S.beyan.metin);
-  if (!sample) { fallback(); return; }
+  if (!sample && !apiVar()) { fallback(); return; }
   const btn = $('#aiBtn'); btn.disabled = true; btn.textContent = 'Düzeltiliyor…';
   $('#df').hidden = true;
   try {
-    const r = await sample(ISTEM + gizli.s, { modelTier: 'default' });
-    diffGoster(temizle(r.text), gizli.map);
+    const metinCevap = sample ? (await sample(ISTEM + gizli.s, { modelTier: 'default' })).text : await apiCagir([{ type: 'text', text: ISTEM + gizli.s }]);
+    diffGoster(temizle(metinCevap), gizli.map);
   } catch (e) {
     const c = e && e.code;
     if (c === 'not_granted') { sample = null; fallback(); durum('Yapay zekâ izni verilmedi. Kopyala-yapıştır yolunu kullanabilirsin.', 1); }
     else if (c === 'rate_limited') durum('Çok sık istek gönderildi. Biraz bekleyip tekrar dene.', 1);
-    else durum('Düzeltme alınamadı. Bağlantıyı kontrol edip tekrar dene.', 1);
+    else durum(apiHataMetni(e, 'Düzeltme alınamadı. Bağlantıyı kontrol edip tekrar dene.'), 1);
   } finally { btn.disabled = false; btn.textContent = 'Yazımı düzelt'; }
 }
 function fallback() {
@@ -681,15 +743,34 @@ async function uygunResim(f) {
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('resim')), 'image/jpeg', 0.9));
 }
 function okunduYaz(m, hata) { const o = $('#okundu'); o.textContent = m; o.className = 'okundu' + (hata ? ' hata' : ''); o.hidden = !m; }
+// API'ye gidecek fotoğraf: JPEG, uzun kenar en çok 1568 piksel (Claude bundan büyüğünü zaten küçültür)
+async function apiResim(f) {
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('resim')), 'image/jpeg', 0.9));
+  return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await b64(blob) } };
+}
+const FOTO_SEMA = { type: 'object', additionalProperties: false, required: ['ad', 'soyad', 'tc', 'cins', 'baba', 'anne', 'dyer', 'dtar', 'nil', 'nilce', 'nmah', 'adres', 'medeni', 'egitim', 'is', 'tel', 'not'] };
+FOTO_SEMA.properties = Object.fromEntries(FOTO_SEMA.required.map(k => [k, { type: 'string' }]));
 async function fotoOku(files) {
-  files = [...files].slice(0, fotoLim.maxCount);
+  files = [...files].slice(0, fotoLim ? fotoLim.maxCount : 4);
   if (!files.length) return;
   const b = $('#fotoBtn'); b.classList.add('mesgul'); $('#fotoEt').textContent = 'Okunuyor…';
   okunduYaz('');
   try {
-    let imgs;
-    try { imgs = await Promise.all(files.map(uygunResim)); } catch (e) { okunduYaz('Fotoğraf açılamadı. JPEG ya da PNG bir fotoğraf dene.', 1); return; }
-    const r = await sample.json(FOTO_ISTEM, { images: imgs, modelTier: 'default' });
+    let r;
+    if (sample) {
+      let imgs;
+      try { imgs = await Promise.all(files.map(uygunResim)); } catch (e) { okunduYaz('Fotoğraf açılamadı. JPEG ya da PNG bir fotoğraf dene.', 1); return; }
+      r = await sample.json(FOTO_ISTEM, { images: imgs, modelTier: 'default' });
+    } else {
+      let imgs;
+      try { imgs = await Promise.all(files.map(apiResim)); } catch (e) { okunduYaz('Fotoğraf açılamadı. JPEG ya da PNG bir fotoğraf dene.', 1); return; }
+      const t = await apiCagir([...imgs, { type: 'text', text: FOTO_ISTEM }], FOTO_SEMA);
+      try { r = JSON.parse(t); } catch (e) { const m = t.match(/\{[\s\S]*\}/); r = m ? JSON.parse(m[0]) : {}; }
+    }
     fotoUygula(r && typeof r === 'object' ? r : {});
   } catch (e) {
     const c = e && e.code;
@@ -697,8 +778,16 @@ async function fotoOku(files) {
     else if (c === 'image_rejected') okunduYaz('Fotoğraf kabul edilmedi. Daha küçük ya da farklı bir fotoğraf dene.', 1);
     else if (c === 'rate_limited') okunduYaz('Çok sık istek gönderildi. Biraz bekleyip tekrar dene.', 1);
     else if (c === 'refused') okunduYaz('Bu fotoğraf okunamadı. Başka bir fotoğraf dene ya da elle gir.', 1);
-    else okunduYaz('Fotoğraf okunamadı. Bağlantıyı kontrol edip tekrar dene.', 1);
+    else okunduYaz(apiHataMetni(e, 'Fotoğraf okunamadı. Bağlantıyı kontrol edip tekrar dene.'), 1);
   } finally { b.classList.remove('mesgul'); $('#fotoEt').textContent = 'Fotoğraftan oku'; $('#foto').value = ''; }
+}
+function fotoDurum() {
+  const var_ = !!(fotoLim && sample) || apiVar();
+  $('#fotoBtn').hidden = !var_; $('#fotoNot').hidden = !var_; $('#fotoYok').hidden = var_ || !sampleHazir || !!sample;
+  $('#apiS').hidden = !sampleHazir || !!sample;
+  const k = anahtar();
+  $('#apiOz').textContent = k ? 'Anahtar kayıtlı (…' + k.slice(-4) + ')' : 'Anahtar girilmedi';
+  $('#apiSil').hidden = !k;
 }
 function fotoUygula(r) {
   const dolan = [], yok = [];
@@ -721,7 +810,7 @@ function fotoUygula(r) {
   okunduYaz(dolan.length + ' alan dolduruldu; yeşil çerçeveli alanları kimlikle karşılaştır.' + (yok.length ? ' Fotoğrafta bulunamayanlar: ' + yok.join(', ') + '.' : '') + (not ? ' Not: ' + not : ''));
   if (S.kisi.tc.length === 11 && !tcOk(S.kisi.tc)) okunduYaz($('#okundu').textContent + ' T.C. numarası doğrulamadan geçmedi, rakamları kontrol et.', 1);
 }
-$('#foto').addEventListener('change', e => { if (fotoLim && sample) fotoOku(e.target.files); });
+$('#foto').addEventListener('change', e => { if ((fotoLim && sample) || apiVar()) fotoOku(e.target.files); });
 
 /* ---------- Form bağlama ---------- */
 const al = p => p.split('.').reduce((o, k) => o?.[k], S);
@@ -805,6 +894,16 @@ const AKS = {
   gorunum: () => gorunum(document.body.dataset.v === 'pv' ? 'form' : 'pv'),
   digerAc: () => { $('#dig').hidden = false; $('#dig .opt').focus(); },
   digKapat: () => { $('#dig').hidden = true; },
+  apiGit: () => { $('#apiD').open = true; $('#apiS').scrollIntoView({ block: 'center' }); $('#apiKey').focus({ preventScroll: true }); },
+  apiKaydet: () => {
+    const k = $('#apiKey').value.trim(), uy = $('#apiUy');
+    uy.hidden = true;
+    if (!/^sk-ant-[\w-]{20,}$/.test(k)) { uy.textContent = 'Bu bir Claude API anahtarına benzemiyor ("sk-ant-" ile başlamalı).'; uy.hidden = false; return; }
+    try { localStorage.setItem(ANAHTAR_KEY, k); } catch (e) { uy.textContent = 'Anahtar bu tarayıcıda saklanamadı.'; uy.hidden = false; return; }
+    $('#apiKey').value = ''; $('#apiD').open = false; fotoDurum();
+    durum('API anahtarı kaydedildi. Fotoğraftan okuma ve yazım düzeltme açıldı.');
+  },
+  apiSil: () => { try { localStorage.removeItem(ANAHTAR_KEY); } catch (e) {} apiIstemci = null; fotoDurum(); durum('API anahtarı silindi.'); },
   bos: () => {
     BOS = true;
     try { wordIndir(dosyaAdi() + ' hazır. Yazdırıp elle doldurabilirsin.'); } finally { BOS = false; }
@@ -936,7 +1035,7 @@ const use = n => { try { return Promise.resolve(window.claude?.use?.(n)).catch((
 use('sample').then(async s => {
   sample = s || null; sampleHazir = true;
   if (sample) { try { fotoLim = (await sample.limits())?.images || null; } catch (e) { fotoLim = null; } }
-  $('#fotoBtn').hidden = !fotoLim; $('#fotoNot').hidden = !fotoLim; $('#fotoYok').hidden = !!fotoLim;
+  fotoDurum();
 });
 use('downloads').then(d => { dl = d || null; });
 use('dictation').then(d => { if (d) dikteBagla(d); });
